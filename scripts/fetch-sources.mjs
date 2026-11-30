@@ -2,6 +2,12 @@
 // Cache lives in .data-cache/ and is gitignored — safe to delete and re-run.
 import { mkdir, writeFile, stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import mapshaper from 'mapshaper'
+import { COD_SOURCES } from './cod-sources.mjs'
+
+const unzip = promisify(execFile)
 
 const CACHE = resolve(import.meta.dirname, '../.data-cache')
 const UA = 'studyge-dev/0.1 (https://github.com/; contact: chernyshenko.eugene@gmail.com)'
@@ -123,6 +129,14 @@ const SEAT_SPARQL = `SELECT ?item ?iso ?seatRu ?seatEn ?coord WHERE {
   OPTIONAL { ?seat rdfs:label ?seatEn FILTER(lang(?seatEn)="en") }
 }`
 
+// Separate cache so existing checkouts also fetch centres for newly added maps.
+const ADDED_SEAT_SPARQL = SEAT_SPARQL.replace(COUNTRY_UNITS, `
+  VALUES ?c { wd:Q115 wd:Q232 wd:Q874 wd:Q148 }
+  ?c wdt:P150 ?item .`)
+const ADDED_AREA_SPARQL = SUBDIVISION_AREA_SPARQL.replace(COUNTRY_UNITS, `
+  VALUES ?c { wd:Q115 wd:Q232 wd:Q874 wd:Q148 }
+  ?c wdt:P150 ?item .`)
+
 const CLASS_NAME_SPARQL = `SELECT ?item ?ru ?en ?iso ?coord ?end WHERE {
   ${CLASS_UNITS}
   ?item wdt:P300 ?iso .
@@ -183,6 +197,49 @@ async function geoBoundaries({ file, iso, level }) {
   await download(entry.gjDownloadURL, file)
 }
 
+// unzip is available on macOS and the Ubuntu CI runner. Extract only the
+// requested layer into memory, never arbitrary archive paths into the repo.
+async function codBoundaries(source) {
+  if (await exists(resolve(CACHE, source.file))) {
+    console.log(`  cached  ${source.file}`)
+    return
+  }
+  const archive = await download(source.url, source.archive)
+  const extract = async (entry) => (await unzip('unzip', ['-p', archive, entry], {
+    encoding: 'buffer', maxBuffer: 64 * 1024 * 1024,
+  })).stdout
+  let geojson
+  if (source.entry.endsWith('.shp')) {
+    const files = {}
+    for (const ext of ['shp', 'dbf', 'prj', 'cpg']) {
+      files[`in.${ext}`] = await extract(source.entry.replace(/shp$/, ext))
+    }
+    // UNHCR's Kazakhstan layer uses Web Mercator, not longitude/latitude.
+    const result = await mapshaper.applyCommands(
+      '-i in.shp encoding=utf8 -proj wgs84 -o out.json format=geojson', files,
+    )
+    geojson = JSON.parse(Buffer.from(result['out.json']).toString('utf8'))
+  } else {
+    geojson = JSON.parse((await extract(source.entry)).toString('utf8'))
+  }
+  const seen = new Set()
+  for (const f of geojson.features) {
+    const code = f.properties[source.codeField]
+    const region = source.regions[code]
+    if (!region) throw new Error(`${source.file}: unknown region ${code}`)
+    seen.add(code)
+    f.properties = { id: region[0], name: region[1], nameEn: f.properties[source.nameField] }
+  }
+  for (const code of Object.keys(source.regions)) {
+    if (!seen.has(code)) throw new Error(`${source.file}: missing region ${code}`)
+  }
+  const result = await mapshaper.applyCommands(
+    '-i in.json -dissolve id copy-fields=name,nameEn -o out.json format=geojson',
+    { 'in.json': JSON.stringify(geojson) },
+  )
+  await writeFile(resolve(CACHE, source.file), result['out.json'])
+}
+
 async function wikidata(file, query) {
   const path = resolve(CACHE, file)
   if (await exists(path)) {
@@ -225,6 +282,9 @@ await mkdir(CACHE, { recursive: true })
 console.log('sources:')
 for (const d of DOWNLOADS) await download(d.url, d.file)
 for (const g of GEOBOUNDARIES) await geoBoundaries(g)
+for (const source of COD_SOURCES) await codBoundaries(source)
+await wikidata('wikidata_added_seats.json', ADDED_SEAT_SPARQL)
+await wikidata('wikidata_added_areas.json', ADDED_AREA_SPARQL)
 await wikidata('wikidata_admin_ru.json', SPARQL)
 await wikidata('wikidata_areas_countries.json', COUNTRY_AREA_SPARQL)
 await wikidata('wikidata_areas_subdivisions.json', SUBDIVISION_AREA_SPARQL)

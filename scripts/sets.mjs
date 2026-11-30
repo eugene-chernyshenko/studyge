@@ -2,6 +2,7 @@
 //   ne-admin0  — Natural Earth 50m countries
 //   ne-admin1  — Natural Earth 10m states/provinces, filtered by `adm0`
 //   geoboundaries — a cached geoBoundaries download (used where NE is incomplete)
+//   cod — an HDX Common Operational Dataset, normalised by fetch-sources.mjs
 export const SETS = [
   {
     id: 'world-countries',
@@ -294,6 +295,67 @@ export const SETS = [
     source: { kind: 'ne-admin1', adm0: 'SDS' },
     projection: 'mercator',
     simplify: '8%',
+    modes: ['learn', 'locate'],
+    attribution: 'Natural Earth (public domain)',
+  },
+  {
+    id: 'ethiopia-regions',
+    title: 'Регионы и города Эфиопии',
+    group: 'Административные единицы',
+    country: 'Эфиопия',
+    unit: ['единица', 'единицы', 'единиц'],
+    source: { kind: 'cod', file: 'cod_ETH_ADM1.geojson' },
+    projection: 'mercator',
+    simplify: '15%',
+    modes: ['learn', 'locate'],
+    attribution: 'OCHA / HDX COD-AB (CC BY-IGO)',
+  },
+  {
+    id: 'kazakhstan-regions',
+    title: 'Области и города Казахстана',
+    group: 'Административные единицы',
+    country: 'Казахстан',
+    unit: ['единица', 'единицы', 'единиц'],
+    source: { kind: 'cod', file: 'cod_KAZ_ADM1.geojson' },
+    projection: 'conic',
+    rotate: [-68, 0],
+    parallels: [42, 54],
+    simplify: '1%',
+    modes: ['learn', 'locate'],
+    attribution: 'UNHCR / HDX COD-AB (CC BY-IGO)',
+  },
+  {
+    id: 'turkmenistan-regions',
+    title: 'Велаяты Туркменистана',
+    group: 'Административные единицы',
+    country: 'Туркменистан',
+    unit: ['велаят', 'велаята', 'велаятов'],
+    source: { kind: 'ne-admin1', adm0: 'TKM' },
+    projection: 'mercator',
+    simplify: '15%',
+    modes: ['learn', 'locate'],
+    attribution: 'Natural Earth (public domain)',
+  },
+  {
+    id: 'china-regions',
+    preserveIslands: true,
+    title: 'Регионы Китая',
+    group: 'Административные единицы',
+    country: 'Китай',
+    unit: ['регион', 'региона', 'регионов'],
+    source: {
+      kind: 'ne-admin1',
+      adm0: 'CHN',
+      // These islands belong to Hainan, not to an extra province-level unit.
+      exclude: ['CN-X01~'],
+      // NE's admin-1 layer subdivides Hong Kong into districts; use admin-0
+      // outlines to retain the two SARs as single province-level units.
+      includeCountries: { HKG: 'CN-HK', MAC: 'CN-MO' },
+    },
+    projection: 'conic',
+    rotate: [-105, 0],
+    parallels: [25, 47],
+    simplify: '20%',
     modes: ['learn', 'locate'],
     attribution: 'Natural Earth (public domain)',
   },

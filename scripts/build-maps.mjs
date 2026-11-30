@@ -20,7 +20,7 @@ const OVERRIDES = resolve(import.meta.dirname, 'ru-overrides.json')
 
 const readJson = async (p) => JSON.parse(await readFile(p, 'utf8'))
 
-const [admin1, admin0, places, nuts3, wikidata, areasRaw, seatsRaw, classNamesRaw, classSeatsRaw, nutsRuRaw, nutsSeatsRaw, overrides] =
+const [admin1, admin0, places, nuts3, wikidata, areasRaw, seatsRaw, addedSeatsRaw, classNamesRaw, classSeatsRaw, nutsRuRaw, nutsSeatsRaw, overrides] =
   await Promise.all([
   readJson(resolve(CACHE, 'ne_10m_admin_1.geojson')),
   readJson(resolve(CACHE, 'ne_10m_admin_0.geojson')),
@@ -29,6 +29,7 @@ const [admin1, admin0, places, nuts3, wikidata, areasRaw, seatsRaw, classNamesRa
   readJson(resolve(CACHE, 'wikidata_admin_ru.json')),
   readJson(resolve(CACHE, 'wikidata_areas_subdivisions.json')),
   readJson(resolve(CACHE, 'wikidata_seats.json')),
+  readJson(resolve(CACHE, 'wikidata_added_seats.json')),
   readJson(resolve(CACHE, 'wikidata_class_names.json')),
   readJson(resolve(CACHE, 'wikidata_class_seats.json')),
   readJson(resolve(CACHE, 'wikidata_nuts_ru.json')),
@@ -105,6 +106,7 @@ const POINT = /Point\(([-\d.]+) ([-\d.]+)\)/
 // code spaces do not collide, so one lookup serves both kinds of set.
 const seatByIso = new Map()
 for (const [rows, key] of [
+  [addedSeatsRaw.results.bindings, 'iso'],
   [seatsRaw.results.bindings, 'iso'],
   [classSeatsRaw.results.bindings, 'iso'],
   [nutsSeatsRaw.results.bindings, 'nuts'],
@@ -132,12 +134,28 @@ const townPoints = places.features
 // Latin one put "Форарльберг · Bregenz" next to "Штирия · Грац". Named here when
 // the town is worth showing; otherwise the seat is dropped rather than mixed in.
 const SEAT_OVERRIDES = { 'AT-8': 'Брегенц' }
+// Current centres missing from Wikidata, historical alternatives, and cities
+// whose Wikidata seat is a district rather than the city name used in the quiz.
+const SEAT_POINTS = {
+  'ET-AF': { name: 'Семера', at: [41.009, 11.792] },
+  'ET-CE': { name: 'Хосайна', at: [37.85, 7.55] },
+  'ET-SE': { name: 'Содо', at: [37.754, 6.854] },
+  'ET-AA': { name: 'Аддис-Абеба', at: [38.758, 8.981] },
+  'ET-DD': { name: 'Дыре-Дауа', at: [41.866, 9.601] },
+  'KZ-71': { name: 'Астана', at: [71.43, 51.128] },
+  'CN-BJ': { name: 'Пекин', at: [116.407, 39.904] },
+  'CN-SH': { name: 'Шанхай', at: [121.474, 31.23] },
+  'CN-TJ': { name: 'Тяньцзинь', at: [117.2, 39.133] },
+  'CN-CQ': { name: 'Чунцин', at: [106.552, 29.563] },
+  'CN-HK': { name: 'Гонконг', at: [114.169, 22.319] },
+  'CN-MO': { name: 'Макао', at: [113.544, 22.199] },
+}
 const hasCyrillic = (text) => /[А-Яа-яЁё]/.test(text)
 
 /** Attach a seat to each feature: by ISO code first, then by which town falls inside. */
 function withSeats(features) {
   return features.map((f) => {
-    const fromIso = seatByIso.get(f.properties.id)
+    const fromIso = SEAT_POINTS[f.properties.id] ?? seatByIso.get(f.properties.id)
     const found = fromIso ?? townPoints.find((t) => contains(f.geometry, t.at)) ?? null
     const name = SEAT_OVERRIDES[f.properties.id] ?? found?.name
     if (!found || !name || !hasCyrillic(name)) return f
@@ -224,7 +242,7 @@ function fromNuts(country) {
     })
 }
 
-function fromAdmin1(adm0, { include = [], exclude = [], excludeNames = [] } = {}) {
+function fromAdmin1(adm0, { include = [], exclude = [], excludeNames = [], includeCountries = {} } = {}) {
   const isoOf = (p) => (p.iso_3166_2 && p.iso_3166_2 !== '-99' ? p.iso_3166_2 : null)
   return admin1.features
     .filter((f) => {
@@ -252,6 +270,17 @@ function fromAdmin1(adm0, { include = [], exclude = [], excludeNames = [] } = {}
         },
       }
     })
+    .concat(admin0.features
+      .filter((f) => Object.hasOwn(includeCountries, f.properties.ADM0_A3))
+      .map((f) => ({
+        type: 'Feature',
+        geometry: f.geometry,
+        properties: {
+          id: includeCountries[f.properties.ADM0_A3],
+          name: f.properties.NAME_RU,
+          nameEn: f.properties.NAME_EN || f.properties.NAME,
+        },
+      })))
 }
 
 async function fromGeoBoundaries(file, isoPrefix) {
@@ -412,6 +441,8 @@ for (const set of SETS) {
       ? fromAdmin0()
       : set.source.kind === 'ne-admin1'
         ? fromAdmin1(set.source.adm0, set.source)
+        : set.source.kind === 'cod'
+        ? (await readJson(resolve(CACHE, set.source.file))).features
         : set.source.kind === 'nuts'
         ? fromNuts(set.source.country)
         : await fromGeoBoundaries(set.source.file, set.source.isoPrefix)
@@ -426,7 +457,12 @@ for (const set of SETS) {
     files['land.json'] = await readFile(resolve(CACHE, 'ne_10m_land.geojson'), 'utf8')
     cmd.push('-clip land.json')
   }
-  cmd.push(`-simplify ${set.simplify} keep-shapes weighted`, '-clean', '-o out.json format=topojson id-field=id')
+  // keep-shapes protects only the largest island of each feature. Exploding
+  // first also protects Macau's peninsula alongside its larger southern island.
+  if (set.preserveIslands) cmd.push('-explode')
+  cmd.push(`-simplify ${set.simplify} keep-shapes weighted`, '-clean')
+  if (set.preserveIslands) cmd.push('-dissolve id copy-fields=name,nameEn,seat,seatAt')
+  cmd.push('-o out.json format=topojson id-field=id')
   const result = await mapshaper.applyCommands(cmd.join(' '), files)
   const topo = JSON.parse(Buffer.from(result['out.json']).toString('utf8'))
 

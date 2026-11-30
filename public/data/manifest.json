@@ -532,5 +532,121 @@
     ],
     "file": "data/south-sudan-states.json",
     "attribution": "Natural Earth (public domain)"
+  },
+  {
+    "id": "ethiopia-regions",
+    "title": "Регионы и города Эфиопии",
+    "group": "Административные единицы",
+    "country": "Эфиопия",
+    "unit": [
+      "единица",
+      "единицы",
+      "единиц"
+    ],
+    "count": 14,
+    "modes": [
+      "learn",
+      "locate"
+    ],
+    "projection": "mercator",
+    "bbox": [
+      32.99,
+      3.41,
+      47.99,
+      14.84
+    ],
+    "file": "data/ethiopia-regions.json",
+    "attribution": "OCHA / HDX COD-AB (CC BY-IGO)"
+  },
+  {
+    "id": "kazakhstan-regions",
+    "title": "Области и города Казахстана",
+    "group": "Административные единицы",
+    "country": "Казахстан",
+    "unit": [
+      "единица",
+      "единицы",
+      "единиц"
+    ],
+    "count": 20,
+    "modes": [
+      "learn",
+      "locate"
+    ],
+    "projection": "conic",
+    "rotate": [
+      -68,
+      0
+    ],
+    "parallels": [
+      42,
+      54
+    ],
+    "bbox": [
+      46.49,
+      40.58,
+      87.1,
+      55.44
+    ],
+    "file": "data/kazakhstan-regions.json",
+    "attribution": "UNHCR / HDX COD-AB (CC BY-IGO)"
+  },
+  {
+    "id": "turkmenistan-regions",
+    "title": "Велаяты Туркменистана",
+    "group": "Административные единицы",
+    "country": "Туркменистан",
+    "unit": [
+      "велаят",
+      "велаята",
+      "велаятов"
+    ],
+    "count": 5,
+    "modes": [
+      "learn",
+      "locate"
+    ],
+    "projection": "mercator",
+    "bbox": [
+      52.44,
+      35.15,
+      66.65,
+      42.78
+    ],
+    "file": "data/turkmenistan-regions.json",
+    "attribution": "Natural Earth (public domain)"
+  },
+  {
+    "id": "china-regions",
+    "title": "Регионы Китая",
+    "group": "Административные единицы",
+    "country": "Китай",
+    "unit": [
+      "регион",
+      "региона",
+      "регионов"
+    ],
+    "count": 33,
+    "modes": [
+      "learn",
+      "locate"
+    ],
+    "projection": "conic",
+    "rotate": [
+      -105,
+      0
+    ],
+    "parallels": [
+      25,
+      47
+    ],
+    "bbox": [
+      73.6,
+      18.19,
+      134.77,
+      53.57
+    ],
+    "file": "data/china-regions.json",
+    "attribution": "Natural Earth (public domain)"
   }
 ]

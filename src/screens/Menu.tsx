@@ -102,7 +102,7 @@ export function Menu() {
 
       <footer className="menu__foot">
         Границы: Natural Earth (public domain), geoBoundaries (CC BY 4.0) и Eurostat GISCO
-        (© EuroGeographics). Названия — Natural Earth и Wikidata.
+        (© EuroGeographics), OCHA / UNHCR / HDX (CC BY-IGO). Названия — Natural Earth и Wikidata.
       </footer>
     </div>
   )
