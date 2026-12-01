@@ -617,6 +617,56 @@
     "attribution": "Natural Earth (public domain)"
   },
   {
+    "id": "thailand-provinces",
+    "title": "Провинции Таиланда и Бангкок",
+    "group": "Административные единицы",
+    "country": "Таиланд",
+    "unit": [
+      "провинция",
+      "провинции",
+      "провинций"
+    ],
+    "count": 77,
+    "modes": [
+      "learn",
+      "locate"
+    ],
+    "projection": "mercator",
+    "bbox": [
+      97.44,
+      5.64,
+      105.65,
+      20.44
+    ],
+    "file": "data/thailand-provinces.json",
+    "attribution": "Natural Earth (public domain)"
+  },
+  {
+    "id": "zambia-provinces",
+    "title": "Провинции Замбии",
+    "group": "Административные единицы",
+    "country": "Замбия",
+    "unit": [
+      "провинция",
+      "провинции",
+      "провинций"
+    ],
+    "count": 10,
+    "modes": [
+      "learn",
+      "locate"
+    ],
+    "projection": "mercator",
+    "bbox": [
+      21.98,
+      -18.07,
+      33.67,
+      -8.19
+    ],
+    "file": "data/zambia-provinces.json",
+    "attribution": "Natural Earth (public domain)"
+  },
+  {
     "id": "china-regions",
     "title": "Регионы Китая",
     "group": "Административные единицы",
